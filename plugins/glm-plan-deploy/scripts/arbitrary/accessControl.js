@@ -2,10 +2,12 @@
 
 const NGINX_ACCESS_CONTROL_CAPABILITY =
   "runtime-nginx-x-envoy-external-address-v1";
+const NGINX_HTTP_ACCESS_CONTROL_CAPABILITY = "runtime-nginx-http-map-geo-v2";
 
 function buildRuntimeCapabilities() {
   return {
     nginxAccessControl: NGINX_ACCESS_CONTROL_CAPABILITY,
+    nginxHttpAccessControl: NGINX_HTTP_ACCESS_CONTROL_CAPABILITY,
   };
 }
 
@@ -63,6 +65,7 @@ function normalizePositiveInteger(value) {
 
 module.exports = {
   NGINX_ACCESS_CONTROL_CAPABILITY,
+  NGINX_HTTP_ACCESS_CONTROL_CAPABILITY,
   buildRuntimeCapabilities,
   isExpectedAccessDeniedStatus,
   normalizeAccessControl,

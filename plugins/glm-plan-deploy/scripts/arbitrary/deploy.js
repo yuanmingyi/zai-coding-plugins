@@ -147,6 +147,7 @@ async function runArbitraryDeploy(options = {}) {
     pollIntervalMs: options.pollIntervalMs,
     sleepFn: options.sleepFn,
     appName: options.appName,
+    publicAccess: options.publicAccess === true,
     projectId: databaseSyncResult.projectId || prepareResult.projectId || null,
     database: databaseForDeploy,
     databaseBindings: prepareResult.databaseBindings || [],

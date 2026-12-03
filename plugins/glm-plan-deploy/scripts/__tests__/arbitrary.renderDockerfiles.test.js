@@ -368,6 +368,14 @@ describe("arbitrary/renderDockerfiles", () => {
 
     expect(nginxTemplate).toContain("root /usr/share/nginx/html;");
     expect(nginxTemplate).toContain(
+      "include /tmp/cc-deploy/nginx-http.conf;\nserver {",
+    );
+    expect(
+      nginxTemplate.indexOf("include /tmp/cc-deploy/nginx-http.conf;"),
+    ).toBe(
+      nginxTemplate.lastIndexOf("include /tmp/cc-deploy/nginx-http.conf;"),
+    );
+    expect(nginxTemplate).toContain(
       "include /tmp/cc-deploy/nginx-real-ip.conf;",
     );
     expect(nginxTemplate).toContain(
@@ -1502,6 +1510,11 @@ describe("arbitrary/renderDockerfiles", () => {
           "utf8",
         );
         expect(nginxTemplate).toContain("listen ${PORT};");
+        expect(
+          nginxTemplate.startsWith(
+            "include /tmp/cc-deploy/nginx-http.conf;\nserver {",
+          ),
+        ).toBe(true);
         expect(nginxTemplate).toContain(
           "include /tmp/cc-deploy/nginx-real-ip.conf;",
         );

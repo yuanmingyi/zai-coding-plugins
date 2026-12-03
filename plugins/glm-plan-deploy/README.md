@@ -29,7 +29,7 @@ In the command forms below, `PLUGIN_ROOT` is the absolute path to the installed 
 
 **Execution flow:**
 1. Command `/deploy-arbitrary` captures `PLUGIN_ROOT` from `$CLAUDE_PLUGIN_ROOT` and forwards it to `@deploy-arbitrary` together with the target project path
-2. The agent runs `node "${PLUGIN_ROOT}/scripts/plugin-cli.js" deploy-arbitrary --json --cwd "${TARGET_PROJECT_DIR}" [--path "<entry-path>"]` to resolve auth, retry budget, upload limit, runtime/build/start/output settings, local build validation, Docker artifact generation, package assembly, upload, task creation, polling, access URL verification, embedded retry classification, and final report formatting in one deterministic helper flow
+2. The agent runs `node "${PLUGIN_ROOT}/scripts/plugin-cli.js" deploy-arbitrary --json --cwd "${TARGET_PROJECT_DIR}" [--path "<entry-path>"] [--publicAccess]` to resolve auth, retry budget, upload limit, runtime/build/start/output settings, local build validation, Docker artifact generation, package assembly, upload, task creation, polling, access URL verification, embedded retry classification, and final report formatting in one deterministic helper flow
 3. If `deploy-arbitrary` returns `needsUserInput: true`, the agent asks once, applies a concrete fix or override, and reruns the same helper with the corresponding override flag instead of manually chaining the lower-level scripts
 4. On terminal outcomes, `deploy-arbitrary` returns `finalReport`, and the agent relays exactly that string as the final user-facing report without wrapping or extra commentary
 5. Lower-level helper modules are internal to `deploy-arbitrary`; the plugin CLI exposes the consolidated helper instead of split deployment steps
@@ -40,6 +40,10 @@ You can pass an optional path argument to `/deploy-arbitrary`. Directory paths
 select the deployed service root. For raw static folders, an HTML file path is
 used as the runtime `index.html` even when the source file is named
 `landing.html`, `home.html`, or similar.
+
+Public access is explicit opt-in. Supplying `--publicAccess` makes the helper
+send `publicAccess: true` to `createTask`; otherwise the server-restricted
+access-control behavior is preserved.
 
 **Important constraint:** Deployment-task retries must stay within `config.retryTimes` from `/client/tcb/status`, and are allowed only when the previous task failed due to Dockerfile/packaging/runtime-containerization issues the agent can fix.
 

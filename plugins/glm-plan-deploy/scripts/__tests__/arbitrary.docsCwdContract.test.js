@@ -97,6 +97,30 @@ describe("deploy-arbitrary scripted contract docs", () => {
     );
   });
 
+  it("documents publicAccess as an explicit opt-in for createTask", () => {
+    const orchestrator = readPluginFile("agents/deploy-arbitrary.md");
+    const commandDoc = readPluginFile("commands/deploy-arbitrary.md");
+    const readme = readPluginFile("README.md");
+    const combined = [orchestrator, commandDoc, readme].join("\n");
+
+    expect(orchestrator).toContain("PUBLIC_ACCESS_REQUESTED");
+    expect(orchestrator).toContain("[--publicAccess]");
+    expect(commandDoc).toContain("remove that token from `ENTRY_PATH`");
+    expect(commandDoc).toContain("PUBLIC_ACCESS_REQUESTED=<true|false>");
+    expect(commandDoc).toContain(
+      '`$ARGUMENTS="apps/web --publicAccess"` becomes `ENTRY_PATH=apps/web`',
+    );
+    expect(commandDoc).toContain(
+      "If `ENTRY_PATH` is non-empty after removing `--publicAccess`",
+    );
+    expect(commandDoc).not.toContain(
+      "If `$ARGUMENTS` is non-empty, pass it to the agent as `ENTRY_PATH`",
+    );
+    expect(combined).toContain("publicAccess: true");
+    expect(combined).toContain("supplied `--publicAccess`");
+    expect(combined).toContain("Omission preserves the restricted default");
+  });
+
   it("describes only the consolidated helper command; sub-helpers are internal implementation details", () => {
     const orchestrator = readPluginFile("agents/deploy-arbitrary.md");
 
