@@ -58,6 +58,8 @@ describe("nginx access-control runtime script", () => {
 
     runScript({
       ZAI_ACCESS_CONTROL_ENABLED: "true",
+      ZAI_ACCESS_CONTROL_ENFORCEMENT:
+        "runtime-nginx-x-envoy-external-address-v1",
       ZAI_NGINX_ACCESS_CONTROL_DIR: tempDir,
       ZAI_NGINX_REAL_IP_DIRECTIVES_B64: encode(realIpDirectives),
       ZAI_NGINX_ACCESS_DIRECTIVES_B64: encode(accessDirectives),
@@ -69,6 +71,69 @@ describe("nginx access-control runtime script", () => {
     expect(
       fs.readFileSync(path.join(tempDir, "nginx-access-control.conf"), "utf8"),
     ).toBe(accessDirectives);
+    expect(fs.readFileSync(path.join(tempDir, "nginx-http.conf"), "utf8")).toBe(
+      "",
+    );
+  });
+
+  it("decodes v2 http-level map/geo directives", () => {
+    const tempDir = makeTempDir();
+    tempDirs.push(tempDir);
+    const realIpDirectives = "real_ip_header X-Envoy-External-Address;\n";
+    const accessDirectives = "if ($zai_allowed = 0) {\n    return 403;\n}\n";
+    const httpDirectives = [
+      "geo $http_x_envoy_external_address $zai_edge_is_waf {",
+      "    default 0;",
+      "    47.110.0.0/16 1;",
+      "}",
+      "",
+    ].join("\n");
+
+    runScript({
+      ZAI_ACCESS_CONTROL_ENABLED: "true",
+      ZAI_ACCESS_CONTROL_ENFORCEMENT: "runtime-nginx-http-map-geo-v2",
+      ZAI_NGINX_ACCESS_CONTROL_DIR: tempDir,
+      ZAI_NGINX_REAL_IP_DIRECTIVES_B64: encode(realIpDirectives),
+      ZAI_NGINX_ACCESS_DIRECTIVES_B64: encode(accessDirectives),
+      ZAI_NGINX_HTTP_DIRECTIVES_B64: encode(httpDirectives),
+    });
+
+    expect(
+      fs.readFileSync(path.join(tempDir, "nginx-real-ip.conf"), "utf8"),
+    ).toBe(realIpDirectives);
+    expect(
+      fs.readFileSync(path.join(tempDir, "nginx-access-control.conf"), "utf8"),
+    ).toBe(accessDirectives);
+    expect(fs.readFileSync(path.join(tempDir, "nginx-http.conf"), "utf8")).toBe(
+      httpDirectives,
+    );
+  });
+
+  it("fails closed when v2 enforcement is missing http directives", () => {
+    const tempDir = makeTempDir();
+    tempDirs.push(tempDir);
+
+    let error;
+    try {
+      runScript({
+        ZAI_ACCESS_CONTROL_ENABLED: "true",
+        ZAI_ACCESS_CONTROL_ENFORCEMENT: "runtime-nginx-http-map-geo-v2",
+        ZAI_NGINX_ACCESS_CONTROL_DIR: tempDir,
+        ZAI_NGINX_REAL_IP_DIRECTIVES_B64: encode(
+          "real_ip_header X-Envoy-External-Address;\n",
+        ),
+        ZAI_NGINX_ACCESS_DIRECTIVES_B64: encode(
+          "if ($zai_allowed = 0) {\n    return 403;\n}\n",
+        ),
+      });
+    } catch (caught) {
+      error = caught;
+    }
+
+    expect(error).toBeDefined();
+    expect(String(error.stderr)).toContain(
+      "ZAI_NGINX_HTTP_DIRECTIVES_B64 is required",
+    );
   });
 
   it("creates empty include files when access control is disabled", () => {
@@ -85,6 +150,9 @@ describe("nginx access-control runtime script", () => {
     expect(
       fs.readFileSync(path.join(tempDir, "nginx-access-control.conf"), "utf8"),
     ).toBe("");
+    expect(fs.readFileSync(path.join(tempDir, "nginx-http.conf"), "utf8")).toBe(
+      "",
+    );
   });
 
   it("fails closed when enabled but required directive env is missing", () => {

@@ -8,6 +8,7 @@ import { runArbitraryControllerDeploy } from "../arbitrary/controllerDeploy.js";
 
 const NGINX_ACCESS_CONTROL_CAPABILITY =
   "runtime-nginx-x-envoy-external-address-v1";
+const NGINX_HTTP_ACCESS_CONTROL_CAPABILITY = "runtime-nginx-http-map-geo-v2";
 
 function makeTempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "glm-plan-controller-"));
@@ -148,6 +149,7 @@ describe("arbitrary/controllerDeploy", () => {
         appName: "demo-app",
         runtimeCapabilities: {
           nginxAccessControl: NGINX_ACCESS_CONTROL_CAPABILITY,
+          nginxHttpAccessControl: NGINX_HTTP_ACCESS_CONTROL_CAPABILITY,
         },
       },
       responseBody: {
@@ -169,6 +171,7 @@ describe("arbitrary/controllerDeploy", () => {
     expect(JSON.parse(createTaskRequest.init.body)).toMatchObject({
       runtimeCapabilities: {
         nginxAccessControl: NGINX_ACCESS_CONTROL_CAPABILITY,
+        nginxHttpAccessControl: NGINX_HTTP_ACCESS_CONTROL_CAPABILITY,
       },
     });
 
@@ -350,6 +353,7 @@ describe("arbitrary/controllerDeploy", () => {
           appName: path.basename(tempDir).toLowerCase(),
           runtimeCapabilities: {
             nginxAccessControl: NGINX_ACCESS_CONTROL_CAPABILITY,
+            nginxHttpAccessControl: NGINX_HTTP_ACCESS_CONTROL_CAPABILITY,
           },
         },
       ],

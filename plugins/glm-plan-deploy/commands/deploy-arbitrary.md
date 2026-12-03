@@ -53,10 +53,16 @@ use the front-proxy + entrypoint pattern that handles the platform's opaque
 
 The generated nginx runtime also supports server-managed access control. The
 helper sends `runtimeCapabilities.nginxAccessControl =
-runtime-nginx-x-envoy-external-address-v1` when creating a deploy task. If the
-deploy API server has an allowlist policy enabled, it snapshots the policy and
-injects base64-encoded nginx real-IP and allow/deny directives into the
-runtime env. The client never sends allowlist CIDRs or proxy/header settings.
+runtime-nginx-x-envoy-external-address-v1` and
+`runtimeCapabilities.nginxHttpAccessControl = runtime-nginx-http-map-geo-v2`
+when creating a deploy task. If the deploy API server has an allowlist policy
+enabled, it snapshots the policy and injects base64-encoded nginx real-IP and
+allow/deny directives into the runtime env; when it also trusts a proxy tier
+(for example a WAF), it uses the v2 policy, which replaces allow/deny with a
+server-level `if ($zai_allowed = 0) { return 403; }` check plus http-level
+map/geo directives (`ZAI_NGINX_HTTP_DIRECTIVES_B64`) that resolve the real
+client IP behind that proxy. A 3038 error asking to upgrade means the glm-plan-deploy plugin must be
+upgraded. The client never sends allowlist CIDRs or proxy/header settings.
 When verification receives the configured restricted response, typically 403,
 the deploy is reported as successful but not publicly verifiable from the
 current IP.

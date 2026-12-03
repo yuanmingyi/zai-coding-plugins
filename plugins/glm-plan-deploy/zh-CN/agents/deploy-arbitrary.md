@@ -43,9 +43,15 @@ node "${PLUGIN_ROOT}/scripts/plugin-cli.js" deploy-arbitrary --json \
 部署 API 服务器执行迁移状态检查，再继续远程部署。
 生成的运行时会声明
 `runtimeCapabilities.nginxAccessControl =
-runtime-nginx-x-envoy-external-address-v1`；当部署 API 服务器启用全局 URL
-访问控制时，会把 base64 编码的 nginx real-IP 指令和 allow/deny 指令注入
-到运行时环境变量中，由生成的 nginx 前置代理执行限制。
+runtime-nginx-x-envoy-external-address-v1` 和
+`runtimeCapabilities.nginxHttpAccessControl = runtime-nginx-http-map-geo-v2`；
+当部署 API 服务器启用全局 URL 访问控制时，会把 base64 编码的 nginx real-IP
+指令和 allow/deny 指令注入到运行时环境变量中，由生成的 nginx 前置代理执行
+限制。当服务器还配置了可信代理（例如 WAF）时，会选择 v2 策略：不再下发
+allow/deny 指令，改为 server 级 `if ($zai_allowed = 0) { return 403; }` 检查，
+并注入 http 级 map/geo 指令（`ZAI_NGINX_HTTP_DIRECTIVES_B64`），在可信代理之后
+识别真实客户端 IP。如果服务器以错误码 3038 拒绝 `createTask` 并提示升级，
+请告知用户升级 glm-plan-deploy 插件。
 
 ## 路由 JSON 结果
 

@@ -46,10 +46,17 @@ migration/schema files changed since the last successful deploy, it asks the
 deploy API server to run a migration status check before remote deployment.
 The generated runtime advertises
 `runtimeCapabilities.nginxAccessControl =
-runtime-nginx-x-envoy-external-address-v1`; when the deploy API server has
-global URL access control enabled, it injects base64-encoded nginx real-IP and
-allow/deny directives into the runtime environment for the generated nginx
-front proxy to enforce.
+runtime-nginx-x-envoy-external-address-v1` and
+`runtimeCapabilities.nginxHttpAccessControl = runtime-nginx-http-map-geo-v2`;
+when the deploy API server has global URL access control enabled, it injects
+base64-encoded nginx real-IP and allow/deny directives into the runtime
+environment for the generated nginx front proxy to enforce. When the server
+also trusts a proxy tier (for example a WAF), it selects the v2 policy, which
+replaces the allow/deny directives with a server-level
+`if ($zai_allowed = 0) { return 403; }` check plus http-level map/geo directives
+(`ZAI_NGINX_HTTP_DIRECTIVES_B64`) that resolve the real client IP behind the
+trusted proxy. If the server rejects `createTask` with error code 3038 asking
+to upgrade, tell the user to upgrade the glm-plan-deploy plugin.
 
 ## Routing the JSON result
 

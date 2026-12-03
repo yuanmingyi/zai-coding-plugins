@@ -557,6 +557,7 @@ function renderStaticNginxTemplate({ rewritesPaths = true } = {}) {
 `
     : "";
   return `
+include /tmp/cc-deploy/nginx-http.conf;
 server {
     listen \${PORT};
     server_name _;
