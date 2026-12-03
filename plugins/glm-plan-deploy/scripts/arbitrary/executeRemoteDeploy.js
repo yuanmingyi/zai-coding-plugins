@@ -215,6 +215,44 @@ async function runArbitraryExecuteRemoteDeploy(options = {}) {
     );
   }
 
+  // A public request must never be reported as success while the server
+  // applied a restricted policy (e.g. idempotent createTask replay of a
+  // restricted snapshot, or an older server that ignores publicAccess).
+  if (
+    options.publicAccess === true &&
+    accessControl &&
+    accessControl.mode === "restricted"
+  ) {
+    const policyVersion = accessControl.policyVersion || "unknown";
+    const message = `Public access was requested (--publicAccess) but the server applied a restricted access-control policy (policyVersion ${policyVersion}); the deployment is not publicly accessible. Redeploy with a fresh upload or check the deploy server version.`;
+    return await attachFinalReport(
+      withTiming(
+        failure("verifyAccessUrl", message, {
+          summary: message,
+          classification: terminalHelperFailureClassification(
+            "verifyAccessUrl",
+            message,
+          ),
+          packageDir: packageResult.packageDir,
+          uploadedFiles: controllerResult.uploadedFiles || [],
+          taskId: pollResult.taskId || controllerResult.taskId,
+          projectId: pollResult.projectId || controllerResult.projectId || null,
+          accessUrl: pollResult.accessUrl || null,
+          accessControl,
+          pollElapsedSeconds,
+          packageResult,
+          controllerResult,
+          pollResult,
+        }),
+        startedAt,
+        nowFn,
+      ),
+      localElapsedSeconds,
+      claudeLogPaths,
+      formatReportImpl,
+    );
+  }
+
   const verifyResult = await verifyAccessUrlImpl({
     accessUrl: pollResult.accessUrl,
     accessControl,

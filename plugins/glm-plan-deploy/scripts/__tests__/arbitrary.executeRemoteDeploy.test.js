@@ -309,6 +309,102 @@ describe("arbitrary/executeRemoteDeploy", () => {
     expect(calls[0].publicAccess).toBe(true);
   });
 
+  function runWithServerAccessControl({ publicAccess, accessControl }) {
+    const verifyCalls = [];
+    const promise = runArbitraryExecuteRemoteDeploy({
+      cwd: "/tmp/demo",
+      agentWorkDir: "/tmp/demo/.zai/deploy/arbitrary/run-1",
+      serviceRoot: ".",
+      uploadSizeLimit: 104857600,
+      timeoutSeconds: 300,
+      publicAccess,
+      packageProjectImpl: async () => ({
+        success: true,
+        packageDir: "/tmp/demo/.zai/deploy/arbitrary/run-1/deploy-package",
+      }),
+      controllerDeployImpl: async () => ({
+        success: true,
+        taskId: "task-1",
+        projectId: "project-1",
+        uploadedFiles: ["app.js"],
+        accessControl,
+      }),
+      pollTaskImpl: async () => ({
+        success: true,
+        taskId: "task-1",
+        projectId: "project-1",
+        status: "Success",
+        currentStep: "Succeeded",
+        accessUrl: "https://demo.example.com",
+        accessControl,
+        snapshots: [],
+      }),
+      verifyAccessUrlImpl: async (options) => {
+        verifyCalls.push(options);
+        const restricted = accessControl && accessControl.mode === "restricted";
+        return {
+          success: true,
+          verified: true,
+          expectedAccessDenied: restricted,
+          status: restricted ? 403 : 200,
+          body: restricted ? "forbidden" : "ok",
+          usedDiagnosticRequest: false,
+          summary: "ok",
+        };
+      },
+    });
+    return promise.then((result) => ({ result, verifyCalls }));
+  }
+
+  it("fails when public access was requested but the server applied a restricted policy", async () => {
+    const { result, verifyCalls } = await runWithServerAccessControl({
+      publicAccess: true,
+      accessControl: {
+        enabled: true,
+        mode: "restricted",
+        policyVersion: "acp_test",
+        status: "applied",
+        expectedDeniedStatus: 403,
+      },
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.stage).toBe("verifyAccessUrl");
+    expect(result.message).toContain(
+      "Public access was requested (--publicAccess) but the server applied a restricted access-control policy (policyVersion acp_test)",
+    );
+    expect(result.message).toContain("not publicly accessible");
+    expect(result.classification).toMatchObject({ retryable: false });
+    expect(result.finalReport).toContain("Public access was requested");
+    expect(verifyCalls).toHaveLength(0);
+  });
+
+  it("keeps success when public access was requested and the server applied public mode", async () => {
+    const { result, verifyCalls } = await runWithServerAccessControl({
+      publicAccess: true,
+      accessControl: { enabled: false, mode: "public", status: "applied" },
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.verificationStatus).toBe(200);
+    expect(verifyCalls).toHaveLength(1);
+  });
+
+  it("keeps a restricted result successful when public access was not requested", async () => {
+    const { result } = await runWithServerAccessControl({
+      publicAccess: false,
+      accessControl: {
+        enabled: true,
+        mode: "restricted",
+        policyVersion: "acp_test",
+        expectedDeniedStatus: 403,
+      },
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.expectedAccessDenied).toBe(true);
+  });
+
   it("stops immediately when package assembly fails", async () => {
     const result = await runArbitraryExecuteRemoteDeploy({
       cwd: "/tmp/demo",
