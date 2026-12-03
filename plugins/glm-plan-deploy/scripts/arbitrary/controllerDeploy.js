@@ -117,6 +117,7 @@ async function runArbitraryControllerDeploy(options = {}) {
       projectId:
         normalizeOptionalString(deploymentProjectId) ||
         normalizeOptionalString(initUpload.data.projectId),
+      publicAccess: options.publicAccess === true,
       databaseBindings,
       fetchImpl: options.fetchImpl,
     });
@@ -282,6 +283,7 @@ async function createTaskWithRetry(options) {
     archiveObjectKey,
     appName,
     projectId,
+    publicAccess,
     databaseBindings,
     fetchImpl,
   } = options;
@@ -297,6 +299,7 @@ async function createTaskWithRetry(options) {
           projectId,
           archiveObjectKey,
           appName,
+          publicAccess,
           databaseBindings,
         }),
         fetchImpl,
@@ -366,6 +369,9 @@ function buildCreateTaskBody(options) {
   };
   if (options.projectId) {
     body.projectId = options.projectId;
+  }
+  if (options.publicAccess === true) {
+    body.publicAccess = true;
   }
   if (options.databaseBindings && options.databaseBindings.length) {
     body.databaseBindings = options.databaseBindings;

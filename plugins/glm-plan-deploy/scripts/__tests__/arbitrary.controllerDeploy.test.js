@@ -161,12 +161,17 @@ describe("arbitrary/controllerDeploy", () => {
     });
     // envType is removed in API v2 — the request body must not carry it.
     expect(result.apiRecords[1].requestBody.envType).toBeUndefined();
+    // publicAccess is opt-in; omission preserves server-side restricted access.
+    expect(result.apiRecords[1].requestBody.publicAccess).toBeUndefined();
     expect(result.archiveObjectKey).toBe("uploads/demo/deploy-package.tar.gz");
     const createTaskRequest = requests.find(
       (entry) => entry.url === "https://api.example.com/client/tcb/createTask",
     );
     expect(JSON.parse(createTaskRequest.init.body)).not.toHaveProperty(
       "objectPrefix",
+    );
+    expect(JSON.parse(createTaskRequest.init.body)).not.toHaveProperty(
+      "publicAccess",
     );
     expect(JSON.parse(createTaskRequest.init.body)).toMatchObject({
       runtimeCapabilities: {
@@ -203,6 +208,74 @@ describe("arbitrary/controllerDeploy", () => {
     );
     expect(archiveUploads[0].body).toBeInstanceOf(Buffer);
     expect(archiveUploads[0].body.length).toBe(fs.statSync(archivePath).size);
+  });
+
+  it("passes publicAccess to createTask only when explicitly enabled", async () => {
+    const runCase = async (publicAccess) => {
+      const tempDir = makeTempDir();
+      tempDirs.push(tempDir);
+      const packageDir = path.join(tempDir, "package");
+      fs.mkdirSync(packageDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(packageDir, "Dockerfile.run"),
+        "FROM node:20\n",
+      );
+
+      const createTaskBodies = [];
+      const result = await runArbitraryControllerDeploy({
+        cwd: tempDir,
+        env: {
+          ZAI_API_TOKEN: "token",
+          ZAI_API_BASE_URL: "https://api.example.com",
+        },
+        packageDir,
+        uploadSizeLimit: 1024 * 1024,
+        appName: "demo-app",
+        publicAccess,
+        fetchImpl: async (url, init = {}) => {
+          if (url === "https://api.example.com/client/tcb/initUpload") {
+            return makeJsonResponse({
+              code: 200,
+              data: {
+                projectId: "project-1",
+                files: [
+                  {
+                    relativePath: "deploy-package.tar.gz",
+                    objectKey: "uploads/demo/deploy-package.tar.gz",
+                    presignedUploadUrl: "https://upload.example.com/archive",
+                  },
+                ],
+              },
+            });
+          }
+          if (url === "https://upload.example.com/archive") {
+            return makeEmptyResponse(200);
+          }
+          if (url === "https://api.example.com/client/tcb/createTask") {
+            createTaskBodies.push(JSON.parse(init.body));
+            return makeJsonResponse({
+              code: 200,
+              data: {
+                taskId: "task-1",
+                projectId: "project-1",
+                status: "Processing",
+              },
+            });
+          }
+          throw new Error(`Unexpected request: ${url}`);
+        },
+      });
+
+      expect(result.success).toBe(true);
+      expect(createTaskBodies).toHaveLength(1);
+      return createTaskBodies[0];
+    };
+
+    await expect(runCase(undefined)).resolves.not.toHaveProperty(
+      "publicAccess",
+    );
+    await expect(runCase(false)).resolves.not.toHaveProperty("publicAccess");
+    await expect(runCase(true)).resolves.toMatchObject({ publicAccess: true });
   });
 
   it("passes managed database bindings to createTask", async () => {

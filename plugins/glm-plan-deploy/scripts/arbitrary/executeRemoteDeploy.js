@@ -79,6 +79,7 @@ async function runArbitraryExecuteRemoteDeploy(options = {}) {
     uploadSizeLimit: options.uploadSizeLimit,
     appName: options.appName,
     projectId: options.projectId,
+    publicAccess: options.publicAccess === true,
     database: options.database,
     databaseBindings: options.databaseBindings,
   });

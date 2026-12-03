@@ -263,6 +263,52 @@ describe("arbitrary/executeRemoteDeploy", () => {
     expect(calls[0].database).toEqual(database);
   });
 
+  it("passes public access opt-in through to controller deploy", async () => {
+    const calls = [];
+
+    const result = await runArbitraryExecuteRemoteDeploy({
+      cwd: "/tmp/demo",
+      agentWorkDir: "/tmp/demo/.zai/deploy/arbitrary/run-1",
+      serviceRoot: ".",
+      uploadSizeLimit: 104857600,
+      timeoutSeconds: 300,
+      publicAccess: true,
+      packageProjectImpl: async () => ({
+        success: true,
+        packageDir: "/tmp/demo/.zai/deploy/arbitrary/run-1/deploy-package",
+      }),
+      controllerDeployImpl: async (options) => {
+        calls.push(options);
+        return {
+          success: true,
+          taskId: "task-1",
+          projectId: "project-1",
+          uploadedFiles: ["app.js"],
+        };
+      },
+      pollTaskImpl: async () => ({
+        success: true,
+        taskId: "task-1",
+        projectId: "project-1",
+        status: "Success",
+        currentStep: "Succeeded",
+        accessUrl: "https://demo.example.com",
+        snapshots: [],
+      }),
+      verifyAccessUrlImpl: async () => ({
+        success: true,
+        verified: true,
+        status: 200,
+        body: "ok",
+        usedDiagnosticRequest: false,
+        summary: "ok",
+      }),
+    });
+
+    expect(result.success).toBe(true);
+    expect(calls[0].publicAccess).toBe(true);
+  });
+
   it("stops immediately when package assembly fails", async () => {
     const result = await runArbitraryExecuteRemoteDeploy({
       cwd: "/tmp/demo",

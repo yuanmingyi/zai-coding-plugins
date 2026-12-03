@@ -20,19 +20,38 @@ path from cwd, the project's `plugins/` directory, or any kind of search; a
 real-world deploy runs from a user project that has no checkout of the
 plugin's source repo.
 
-Include both absolute paths in the Agent prompt:
+Resolve the optional command arguments before delegating:
+
+- If `$ARGUMENTS` contains the literal `--publicAccess`, set
+  `PUBLIC_ACCESS_REQUESTED=true` and remove that token from `ENTRY_PATH`.
+- Otherwise set `PUBLIC_ACCESS_REQUESTED=false`.
+- Any remaining non-empty argument text is `ENTRY_PATH`; do not treat
+  `--publicAccess` as a file or directory path.
+
+Examples:
+
+- `$ARGUMENTS="--publicAccess"` becomes `ENTRY_PATH=<empty>` and
+  `PUBLIC_ACCESS_REQUESTED=true`.
+- `$ARGUMENTS="apps/web --publicAccess"` becomes `ENTRY_PATH=apps/web` and
+  `PUBLIC_ACCESS_REQUESTED=true`.
+- `$ARGUMENTS="apps/web"` becomes `ENTRY_PATH=apps/web` and
+  `PUBLIC_ACCESS_REQUESTED=false`.
+
+Include the absolute paths and public-access intent in the Agent prompt:
 
 ```text
 Deploy the project at the current working directory: ${TARGET_PROJECT_DIR}
-ENTRY_PATH=$ARGUMENTS
+ENTRY_PATH=<remaining argument text after removing --publicAccess>
+PUBLIC_ACCESS_REQUESTED=<true|false>
 PLUGIN_ROOT=<absolute path captured from $CLAUDE_PLUGIN_ROOT>
 ```
 
 Plugin scripts are invoked via `${PLUGIN_ROOT}/scripts/...`, never via paths
 relative to the target project directory.
 
-If `$ARGUMENTS` is non-empty, pass it to the agent as `ENTRY_PATH`; the helper
-receives it as `--path <path>`.
+If `ENTRY_PATH` is non-empty after removing `--publicAccess`, pass it to the
+agent as `ENTRY_PATH`; the helper receives it as `--path <path>`. If
+`$ARGUMENTS` only contains `--publicAccess`, `ENTRY_PATH` is empty.
 
 ## What the agent does
 
@@ -63,6 +82,10 @@ server-level `if ($zai_allowed = 0) { return 403; }` check plus http-level
 map/geo directives (`ZAI_NGINX_HTTP_DIRECTIVES_B64`) that resolve the real
 client IP behind that proxy. A 3038 error asking to upgrade means the glm-plan-deploy plugin must be
 upgraded. The client never sends allowlist CIDRs or proxy/header settings.
+The helper sends `publicAccess: true` only when the user supplied
+`--publicAccess`; omitting that flag preserves the server-restricted default.
+If the user wants a public deployment without the server IP whitelist, they must
+include `--publicAccess`.
 When verification receives the configured restricted response, typically 403,
 the deploy is reported as successful but not publicly verifiable from the
 current IP.

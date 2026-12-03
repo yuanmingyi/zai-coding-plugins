@@ -21,32 +21,9 @@ async function main(argv = process.argv.slice(2)) {
   let result;
   switch (command) {
     case "deploy-arbitrary":
-      result = await runArbitraryDeploy({
-        cwd: readFlagValue(filteredArgs, "--cwd"),
-        path: readFlagValue(filteredArgs, "--path"),
-        language: readFlagValue(filteredArgs, "--language"),
-        version: readFlagValue(filteredArgs, "--version"),
-        serviceRoot: readFlagValue(filteredArgs, "--serviceRoot"),
-        buildCommand: readFlagValue(filteredArgs, "--buildCommand"),
-        output: readFlagValue(filteredArgs, "--output"),
-        startCommand: readFlagValue(filteredArgs, "--startCommand"),
-        runtimeKind: readFlagValue(filteredArgs, "--runtimeKind"),
-        framework: readFlagValue(filteredArgs, "--framework"),
-        staticIndexFile: readFlagValue(filteredArgs, "--staticIndexFile"),
-        databaseMode: readFlagValue(filteredArgs, "--databaseMode"),
-        databaseType: readFlagValue(filteredArgs, "--databaseType"),
-        databaseSync: readFlagValue(filteredArgs, "--databaseSync"),
-        databaseSyncConfirm: filteredArgs.includes("--databaseSyncConfirm"),
-        databaseBindingId: readFlagValue(filteredArgs, "--databaseBindingId"),
-        databaseFramework: readFlagValue(filteredArgs, "--databaseFramework"),
-        databaseMigrationCommand: readFlagValue(
-          filteredArgs,
-          "--databaseMigrationCommand",
-        ),
-        agentWorkDir: readFlagValue(filteredArgs, "--agentWorkDir"),
-        appName: readFlagValue(filteredArgs, "--appName"),
-        pollIntervalMs: readFlagValue(filteredArgs, "--pollIntervalMs"),
-      });
+      result = await runArbitraryDeploy(
+        buildDeployArbitraryOptions(filteredArgs),
+      );
       break;
     case "deploy-static-website":
       result = (await runDeployStaticWebsiteCli(filteredArgs)).result;
@@ -120,6 +97,33 @@ function readFlagValue(args, flagName) {
   return args[index + 1];
 }
 
+function buildDeployArbitraryOptions(args) {
+  return {
+    cwd: readFlagValue(args, "--cwd"),
+    path: readFlagValue(args, "--path"),
+    language: readFlagValue(args, "--language"),
+    version: readFlagValue(args, "--version"),
+    serviceRoot: readFlagValue(args, "--serviceRoot"),
+    buildCommand: readFlagValue(args, "--buildCommand"),
+    output: readFlagValue(args, "--output"),
+    startCommand: readFlagValue(args, "--startCommand"),
+    runtimeKind: readFlagValue(args, "--runtimeKind"),
+    framework: readFlagValue(args, "--framework"),
+    staticIndexFile: readFlagValue(args, "--staticIndexFile"),
+    databaseMode: readFlagValue(args, "--databaseMode"),
+    databaseType: readFlagValue(args, "--databaseType"),
+    databaseSync: readFlagValue(args, "--databaseSync"),
+    databaseSyncConfirm: args.includes("--databaseSyncConfirm"),
+    databaseBindingId: readFlagValue(args, "--databaseBindingId"),
+    databaseFramework: readFlagValue(args, "--databaseFramework"),
+    databaseMigrationCommand: readFlagValue(args, "--databaseMigrationCommand"),
+    agentWorkDir: readFlagValue(args, "--agentWorkDir"),
+    appName: readFlagValue(args, "--appName"),
+    pollIntervalMs: readFlagValue(args, "--pollIntervalMs"),
+    publicAccess: args.includes("--publicAccess"),
+  };
+}
+
 if (require.main === module) {
   main().catch((error) => {
     process.stderr.write(`${error.message}\n`);
@@ -128,5 +132,6 @@ if (require.main === module) {
 }
 
 module.exports = {
+  buildDeployArbitraryOptions,
   main,
 };

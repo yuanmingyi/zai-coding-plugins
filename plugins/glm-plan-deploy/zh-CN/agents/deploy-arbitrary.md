@@ -18,10 +18,14 @@ tools: Bash, Read, Write, Glob, Grep
 - `PLUGIN_ROOT` —— 已安装插件目录（来自 `$CLAUDE_PLUGIN_ROOT`）。
 - `TARGET_PROJECT_DIR` —— 要部署的应用目录。
 - `ENTRY_PATH` —— 来自命令参数的可选部署入口路径，可能不存在或为空。
+- `PUBLIC_ACCESS_REQUESTED` —— 只有命令包装器确认用户提供了
+  `--publicAccess` 时才为 `true`；否则为 `false`。
 
 按原样使用它们。不要用 `Glob`/`Grep`/`find` 搜索它们。
 当 `ENTRY_PATH` 非空时，首次调用辅助程序以及所有重试/重新调用都要传入
 `--path "${ENTRY_PATH}"`。
+当 `PUBLIC_ACCESS_REQUESTED` 为 `true` 时，首次调用辅助程序以及所有重试/重
+新调用都要传入 `--publicAccess`。否则不要传入该标志。
 
 ## 命令
 
@@ -34,13 +38,15 @@ node "${PLUGIN_ROOT}/scripts/plugin-cli.js" deploy-arbitrary --json \
   [--databaseMode managed|external|skip] [--databaseType mysql|postgresql] \
   [--databaseSync auto|check|apply|skip] [--databaseSyncConfirm] \
   [--databaseBindingId ...] [--databaseFramework ...] [--databaseMigrationCommand ...] \
-  [--appName ...] [--agentWorkDir ...]
+  [--publicAccess] [--appName ...] [--agentWorkDir ...]
 ```
 
-覆盖标志仅在 `needsUserInput` 之后的重新调用中使用（见下文）。首次调用不
-传任何覆盖标志。辅助程序默认使用 `--databaseSync auto`：当存在托管数据
-库绑定，且已提交的迁移/Schema 文件相比上次成功部署发生变化时，会先请求
-部署 API 服务器执行迁移状态检查，再继续远程部署。
+`--path` 和 `--publicAccess` 是用户请求标志；只有父提示要求使用时，才可
+在首次调用中传入。其他覆盖标志仅在 `needsUserInput` 之后的重新调用中使用
+（见下文）。首次调用不传这些覆盖标志。辅助程序默认使用
+`--databaseSync auto`：当存在托管数据库绑定，且已提交的迁移/Schema 文件
+相比上次成功部署发生变化时，会先请求部署 API 服务器执行迁移状态检查，再
+继续远程部署。
 生成的运行时会声明
 `runtimeCapabilities.nginxAccessControl =
 runtime-nginx-x-envoy-external-address-v1` 和
@@ -52,6 +58,8 @@ allow/deny 指令，改为 server 级 `if ($zai_allowed = 0) { return 403; }` �
 并注入 http 级 map/geo 指令（`ZAI_NGINX_HTTP_DIRECTIVES_B64`），在可信代理之后
 识别真实客户端 IP。如果服务器以错误码 3038 拒绝 `createTask` 并提示升级，
 请告知用户升级 glm-plan-deploy 插件。
+传入 `--publicAccess` 会在 `createTask` 请求中发送 `publicAccess: true`，让本次
+部署跳过这些服务端 URL 访问限制；不传则保持默认受限行为。
 
 ## 路由 JSON 结果
 
@@ -123,6 +131,10 @@ allow/deny 指令，改为 server 级 `if ($zai_allowed = 0) { return 403; }` �
   访问控制由部署 API 服务器配置；辅助程序只声明运行时支持、接收服务器快
   照，并在受限 URL 返回配置中的拒绝状态码时将部署视为成功但无法从当前
   IP 公开校验。
+- 除非 `PUBLIC_ACCESS_REQUESTED` 为 `true`，否则不要传入
+  `--publicAccess`。不要根据自然语言请求、403 校验结果、看起来像公开域名
+  的 URL 或上一次部署来推断公开访问；用户必须提供字面量
+  `--publicAccess` 标志。
 - 如果为了排查需要 real-IP 探针，只暴露选定请求头。不要发布 `allHeaders`
   结果，因为 SCF 运行时凭证请求头可能存在。
 - 首次部署时如果服务器还没有创建 `projectId`，辅助程序会阻止部署前数

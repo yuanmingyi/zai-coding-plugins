@@ -20,10 +20,14 @@ The parent prompt provides two absolute paths:
 - `TARGET_PROJECT_DIR` — the application to deploy.
 - `ENTRY_PATH` — optional deploy entry path from the command argument. It may
   be absent or empty.
+- `PUBLIC_ACCESS_REQUESTED` — `true` only when the command wrapper confirms the
+  user supplied `--publicAccess`; otherwise `false`.
 
 Use them exactly as provided. Do not search for them with `Glob`/`Grep`/`find`.
 When `ENTRY_PATH` is non-empty, pass `--path "${ENTRY_PATH}"` on the first
 helper call and every retry/re-invocation.
+When `PUBLIC_ACCESS_REQUESTED` is `true`, pass `--publicAccess` on the first
+helper call and every retry/re-invocation. Otherwise, do not pass it.
 
 ## Command
 
@@ -36,12 +40,14 @@ node "${PLUGIN_ROOT}/scripts/plugin-cli.js" deploy-arbitrary --json \
   [--databaseMode managed|external|skip] [--databaseType mysql|postgresql] \
   [--databaseSync auto|check|apply|skip] [--databaseSyncConfirm] \
   [--databaseBindingId ...] [--databaseFramework ...] [--databaseMigrationCommand ...] \
-  [--appName ...] [--agentWorkDir ...]
+  [--publicAccess] [--appName ...] [--agentWorkDir ...]
 ```
 
-Override flags are only used on a re-invocation after `needsUserInput` (see
-below). The first call passes none of them. The helper defaults
-`--databaseSync` to `auto`: if a managed database binding exists and checked-in
+`--path` and `--publicAccess` are user-request flags and may be used on the
+first helper call when the parent prompt says to use them. Other override flags
+are only used on a re-invocation after `needsUserInput` (see below). The first
+call passes none of those override flags. The helper defaults `--databaseSync`
+to `auto`: if a managed database binding exists and checked-in
 migration/schema files changed since the last successful deploy, it asks the
 deploy API server to run a migration status check before remote deployment.
 The generated runtime advertises
@@ -57,6 +63,9 @@ replaces the allow/deny directives with a server-level
 (`ZAI_NGINX_HTTP_DIRECTIVES_B64`) that resolve the real client IP behind the
 trusted proxy. If the server rejects `createTask` with error code 3038 asking
 to upgrade, tell the user to upgrade the glm-plan-deploy plugin.
+Passing `--publicAccess` sends `publicAccess: true` to
+`createTask` and opts out of those server-configured URL restrictions for that
+deployment. Omission preserves the restricted default.
 
 ## Routing the JSON result
 
@@ -140,6 +149,10 @@ The helper always returns one JSON object. Decide what to do in this order:
   the helper only advertises runtime support, receives the server snapshot,
   and treats the configured restricted response as a successful but
   not-publicly-verifiable deploy.
+- Do not pass `--publicAccess` unless `PUBLIC_ACCESS_REQUESTED` is `true`. Do
+  not infer public access from a natural-language request, a 403 verification
+  result, a public-looking domain name, or a previous deploy; the user must
+  supply the literal `--publicAccess` flag.
 - If a real-IP probe is needed for debugging, expose only selected headers.
   Do not publish an `allHeaders` payload because SCF runtime credential headers
   may be present.

@@ -126,6 +126,50 @@ describe("arbitrary/deploy", () => {
     ]);
   });
 
+  it("passes public access opt-in to the remote deploy stage", async () => {
+    const calls = [];
+
+    const result = await runArbitraryDeploy({
+      cwd: "/tmp/demo",
+      publicAccess: true,
+      nowFn: () => 0,
+      prepareLocalImpl: async () => ({
+        success: true,
+        stage: "completed",
+        needsUserInput: false,
+        timeoutSeconds: 300,
+        uploadSizeLimit: 104857600,
+        detectedConfig: {
+          serviceRoot: ".",
+        },
+        agentWorkDir: "/tmp/demo/.zai/deploy/arbitrary/run-1",
+        elapsedSeconds: 0,
+      }),
+      databaseSyncImpl: async () => ({
+        success: true,
+        stage: "completed",
+        needsUserInput: false,
+      }),
+      remoteDeployImpl: async (options) => {
+        calls.push(options);
+        return {
+          success: true,
+          stage: "completed",
+          accessUrl: "https://demo.example.com",
+          elapsedSeconds: 0,
+          finalReport: "done",
+        };
+      },
+      formatReportImpl: async () => ({
+        success: true,
+        report: "done",
+      }),
+    });
+
+    expect(result.success).toBe(true);
+    expect(calls[0].publicAccess).toBe(true);
+  });
+
   it("includes final report construction in the top-level elapsed time", async () => {
     const times = [0, 9_000, 11_000, 11_000];
     const formatCalls = [];
