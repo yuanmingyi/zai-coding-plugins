@@ -150,10 +150,18 @@ enter_diagnostic_mode() {
     # `root` resolves that under $diag_dir. This pattern is robust against
     # the `alias`+`try_files` interaction (which nginx silently hangs on
     # when the alias target is a single file and the URI is just `/`).
+    # Keep the same access-control policy as the normal template: the
+    # diagnostic dump exposes USER_START_COMMAND, the /app listing and app
+    # output, so it must never be served wider than the app itself. The
+    # include files were written by /nginx-access-control.sh before the app
+    # started (empty when access control is disabled).
     cat > "$diag_render" <<NGINX_DIAG
+include /tmp/cc-deploy/nginx-http.conf;
 server {
     listen ${PORT};
     server_name _;
+    include /tmp/cc-deploy/nginx-real-ip.conf;
+    include /tmp/cc-deploy/nginx-access-control.conf;
     default_type text/plain;
     charset utf-8;
     root ${diag_dir};
@@ -169,12 +177,21 @@ NGINX_DIAG
     # don't double-trigger 446. Keep PORT literal here and substitute.
     if [ ! -s "$DIAGNOSTIC_DUMP_PATH" ]; then
         cat > "$diag_render" <<'NGINX_DIAG_INLINE'
+include /tmp/cc-deploy/nginx-http.conf;
 server {
     listen PORT_PLACEHOLDER;
     server_name _;
+    include /tmp/cc-deploy/nginx-real-ip.conf;
+    include /tmp/cc-deploy/nginx-access-control.conf;
     default_type text/plain;
     add_header X-CC-Deploy-Diagnostic "1" always;
+    # `return` in `location /` would answer in the rewrite phase, before
+    # v1 allow/deny run in the access phase. try_files runs after the access
+    # phase, so the allowlist is enforced before falling back to @diag.
     location / {
+        try_files /__cc_deploy_no_such_file @diag;
+    }
+    location @diag {
         return 200 "cc-deploy: user app failed to bind; diagnostic dump unavailable.\n";
     }
 }

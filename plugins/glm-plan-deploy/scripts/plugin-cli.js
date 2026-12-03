@@ -97,30 +97,95 @@ function readFlagValue(args, flagName) {
   return args[index + 1];
 }
 
+const DEPLOY_ARBITRARY_VALUE_FLAGS = {
+  "--cwd": "cwd",
+  "--path": "path",
+  "--language": "language",
+  "--version": "version",
+  "--serviceRoot": "serviceRoot",
+  "--buildCommand": "buildCommand",
+  "--output": "output",
+  "--startCommand": "startCommand",
+  "--runtimeKind": "runtimeKind",
+  "--framework": "framework",
+  "--staticIndexFile": "staticIndexFile",
+  "--databaseMode": "databaseMode",
+  "--databaseType": "databaseType",
+  "--databaseSync": "databaseSync",
+  "--databaseBindingId": "databaseBindingId",
+  "--databaseFramework": "databaseFramework",
+  "--databaseMigrationCommand": "databaseMigrationCommand",
+  "--agentWorkDir": "agentWorkDir",
+  "--appName": "appName",
+  "--pollIntervalMs": "pollIntervalMs",
+};
+
+const DEPLOY_ARBITRARY_BOOLEAN_FLAGS = {
+  "--databaseSyncConfirm": "databaseSyncConfirm",
+  "--publicAccess": "publicAccess",
+};
+
+// Parse argv positionally in one pass: a value flag always consumes the next
+// token (even one starting with "--"), and boolean flags only count in flag
+// position, so an option value can never toggle e.g. --publicAccess.
 function buildDeployArbitraryOptions(args) {
+  const options = {};
+  for (const key of Object.values(DEPLOY_ARBITRARY_VALUE_FLAGS)) {
+    options[key] = null;
+  }
+  for (const key of Object.values(DEPLOY_ARBITRARY_BOOLEAN_FLAGS)) {
+    options[key] = false;
+  }
+
+  const seen = new Set();
+  for (let index = 0; index < args.length; index += 1) {
+    const token = args[index];
+    if (
+      Object.prototype.hasOwnProperty.call(DEPLOY_ARBITRARY_VALUE_FLAGS, token)
+    ) {
+      if (index === args.length - 1) {
+        break;
+      }
+      const key = DEPLOY_ARBITRARY_VALUE_FLAGS[token];
+      // First occurrence wins, matching readFlagValue's indexOf semantics.
+      if (!seen.has(key)) {
+        options[key] = args[index + 1];
+        seen.add(key);
+      }
+      index += 1;
+    } else if (
+      Object.prototype.hasOwnProperty.call(
+        DEPLOY_ARBITRARY_BOOLEAN_FLAGS,
+        token,
+      )
+    ) {
+      options[DEPLOY_ARBITRARY_BOOLEAN_FLAGS[token]] = true;
+    }
+  }
+
   return {
-    cwd: readFlagValue(args, "--cwd"),
-    path: readFlagValue(args, "--path"),
-    language: readFlagValue(args, "--language"),
-    version: readFlagValue(args, "--version"),
-    serviceRoot: readFlagValue(args, "--serviceRoot"),
-    buildCommand: readFlagValue(args, "--buildCommand"),
-    output: readFlagValue(args, "--output"),
-    startCommand: readFlagValue(args, "--startCommand"),
-    runtimeKind: readFlagValue(args, "--runtimeKind"),
-    framework: readFlagValue(args, "--framework"),
-    staticIndexFile: readFlagValue(args, "--staticIndexFile"),
-    databaseMode: readFlagValue(args, "--databaseMode"),
-    databaseType: readFlagValue(args, "--databaseType"),
-    databaseSync: readFlagValue(args, "--databaseSync"),
-    databaseSyncConfirm: args.includes("--databaseSyncConfirm"),
-    databaseBindingId: readFlagValue(args, "--databaseBindingId"),
-    databaseFramework: readFlagValue(args, "--databaseFramework"),
-    databaseMigrationCommand: readFlagValue(args, "--databaseMigrationCommand"),
-    agentWorkDir: readFlagValue(args, "--agentWorkDir"),
-    appName: readFlagValue(args, "--appName"),
-    pollIntervalMs: readFlagValue(args, "--pollIntervalMs"),
-    publicAccess: args.includes("--publicAccess"),
+    cwd: options.cwd,
+    path: options.path,
+    language: options.language,
+    version: options.version,
+    serviceRoot: options.serviceRoot,
+    buildCommand: options.buildCommand,
+    output: options.output,
+    startCommand: options.startCommand,
+    runtimeKind: options.runtimeKind,
+    framework: options.framework,
+    staticIndexFile: options.staticIndexFile,
+    databaseMode: options.databaseMode,
+    databaseType: options.databaseType,
+    databaseSync: options.databaseSync,
+    databaseSyncConfirm: options.databaseSyncConfirm,
+    databaseBindingId: options.databaseBindingId,
+    databaseFramework: options.databaseFramework,
+    databaseMigrationCommand: options.databaseMigrationCommand,
+    agentWorkDir: options.agentWorkDir,
+    appName: options.appName,
+    pollIntervalMs: options.pollIntervalMs,
+    publicAccess: options.publicAccess,
   };
 }
 

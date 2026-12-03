@@ -15,6 +15,14 @@ const SCRIPT_PATH = path.resolve(
   "contextPath",
   "nginx-access-control.sh",
 );
+const ENTRYPOINT_PATH = path.resolve(
+  TEST_DIR,
+  "..",
+  "..",
+  "resource",
+  "contextPath",
+  "entrypoint.sh",
+);
 
 function makeTempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "glm-plan-nginx-acl-"));
@@ -176,5 +184,100 @@ describe("nginx access-control runtime script", () => {
     expect(String(error.stderr)).toContain(
       "ZAI_NGINX_ACCESS_DIRECTIVES_B64 is required",
     );
+  });
+});
+
+describe("entrypoint diagnostic mode access control", () => {
+  const tempDirs = [];
+
+  afterEach(() => {
+    while (tempDirs.length) {
+      fs.rmSync(tempDirs.pop(), { recursive: true, force: true });
+    }
+  });
+
+  // Run only the diagnostic helpers from entrypoint.sh with a stub nginx so
+  // the rendered diagnostic config can be inspected without a real runtime.
+  function runDiagnosticMode({ dumpPath }) {
+    const tempDir = makeTempDir();
+    tempDirs.push(tempDir);
+    const binDir = path.join(tempDir, "bin");
+    fs.mkdirSync(binDir);
+    fs.writeFileSync(path.join(binDir, "nginx"), "#!/bin/sh\nexit 0\n", {
+      mode: 0o755,
+    });
+    const source = fs.readFileSync(ENTRYPOINT_PATH, "utf8");
+    const start = source.indexOf("write_diagnostic_dump() {");
+    const end = source.indexOf("normalize_context_path() {");
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const renderedPath = path.join(tempDir, "default.conf");
+    const script = [
+      "set -eu",
+      source.slice(start, end),
+      'enter_diagnostic_mode "test failure"',
+      "",
+    ].join("\n");
+    execFileSync("sh", ["-c", script], {
+      env: {
+        PATH: `${binDir}:${process.env.PATH}`,
+        PORT: "9000",
+        APP_PORT: "9100",
+        CONTEXT_PATH: "",
+        USER_START_COMMAND: "node server.js",
+        APP_STDERR_LOG: path.join(tempDir, "app-stderr.log"),
+        APP_STDOUT_LOG: path.join(tempDir, "app-stdout.log"),
+        DIAGNOSTIC_DUMP_PATH: dumpPath(tempDir),
+        NGINX_RENDERED_PATH: renderedPath,
+        ZAI_DEPLOY_DIAG_LINGER_SECONDS: "0",
+      },
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    return fs.readFileSync(renderedPath, "utf8");
+  }
+
+  function expectAccessControlIncludes(rendered) {
+    const lines = rendered.split("\n").map((line) => line.trim());
+    expect(lines[0]).toBe("include /tmp/cc-deploy/nginx-http.conf;");
+    expect(lines[1]).toBe("server {");
+    const locationIndex = lines.indexOf("location / {");
+    const realIpIndex = lines.indexOf(
+      "include /tmp/cc-deploy/nginx-real-ip.conf;",
+    );
+    const accessIndex = lines.indexOf(
+      "include /tmp/cc-deploy/nginx-access-control.conf;",
+    );
+    expect(realIpIndex).toBeGreaterThan(1);
+    expect(accessIndex).toBeGreaterThan(realIpIndex);
+    expect(locationIndex).toBeGreaterThan(accessIndex);
+  }
+
+  it("applies the access-control includes to the diagnostic dump server", () => {
+    const rendered = runDiagnosticMode({
+      dumpPath: (dir) => path.join(dir, "deploy-diagnostic.txt"),
+    });
+
+    expectAccessControlIncludes(rendered);
+    expect(rendered).toContain("listen 9000;");
+    expect(rendered).toContain("rewrite ^.*$ /deploy-diagnostic.txt break;");
+  });
+
+  it("applies the access-control includes to the inline fallback server", () => {
+    const rendered = runDiagnosticMode({
+      dumpPath: (dir) => path.join(dir, "missing-dir", "deploy-diagnostic.txt"),
+    });
+
+    expectAccessControlIncludes(rendered);
+    expect(rendered).toContain("diagnostic dump unavailable");
+    // The fixed response must sit behind try_files so v1 allow/deny (access
+    // phase) run before it; a bare `return` in `location /` would bypass them.
+    expect(rendered).toContain("try_files /__cc_deploy_no_such_file @diag;");
+    const lines = rendered.split("\n").map((line) => line.trim());
+    const returnIndex = lines.findIndex((line) =>
+      line.startsWith("return 200"),
+    );
+    expect(lines.indexOf("location @diag {")).toBeGreaterThan(-1);
+    expect(returnIndex).toBeGreaterThan(lines.indexOf("location @diag {"));
   });
 });
