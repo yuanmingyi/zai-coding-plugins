@@ -46,7 +46,7 @@ PUBLIC_ACCESS_REQUESTED=<true|false>
 PLUGIN_ROOT=<absolute path captured from $CLAUDE_PLUGIN_ROOT>
 ```
 
-Plugin scripts are invoked via `${PLUGIN_ROOT}/scripts/...`, never via paths
+The plugin CLI is invoked via `${PLUGIN_ROOT}/cli/bin/zai-deploy.js`, never via paths
 relative to the target project directory.
 
 If `ENTRY_PATH` is non-empty after removing `--publicAccess`, pass it to the

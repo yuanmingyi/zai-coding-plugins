@@ -29,10 +29,11 @@ In the command forms below, `PLUGIN_ROOT` is the absolute path to the installed 
 
 **Execution flow:**
 1. Command `/deploy-arbitrary` captures `PLUGIN_ROOT` from `$CLAUDE_PLUGIN_ROOT` and forwards it to `@deploy-arbitrary` together with the target project path
-2. The agent runs `node "${PLUGIN_ROOT}/scripts/plugin-cli.js" deploy-arbitrary --json --cwd "${TARGET_PROJECT_DIR}" [--path "<entry-path>"] [--publicAccess]` to resolve auth, retry budget, upload limit, runtime/build/start/output settings, local build validation, Docker artifact generation, package assembly, upload, task creation, polling, access URL verification, embedded retry classification, and final report formatting in one deterministic helper flow
-3. If `deploy-arbitrary` returns `needsUserInput: true`, the agent asks once, applies a concrete fix or override, and reruns the same helper with the corresponding override flag instead of manually chaining the lower-level scripts
-4. On terminal outcomes, `deploy-arbitrary` returns `finalReport`, and the agent relays exactly that string as the final user-facing report without wrapping or extra commentary
-5. Lower-level helper modules are internal to `deploy-arbitrary`; the plugin CLI exposes the consolidated helper instead of split deployment steps
+2. The agent stub runs `node "${CLAUDE_PLUGIN_ROOT}/cli/bin/zai-deploy.js" skill print deploy-arbitrary --expect-version <version>` and follows the printed instructions, which always match the bundled CLI version
+3. The agent runs `node "<plugin>/cli/bin/zai-deploy.js" deploy run --cwd "${TARGET_PROJECT_DIR}" [--path "<entry-path>"] [--publicAccess]` to resolve auth, retry budget, upload limit, runtime/build/start/output settings, local build validation, Docker artifact generation, package assembly, upload, task creation, polling, access URL verification, embedded retry classification, and final report formatting in one deterministic helper flow
+4. If `deploy run` returns `needsUserInput: true`, the agent asks once, applies a concrete fix or override, and reruns the same command with the corresponding override flag instead of manually chaining lower-level modules
+5. On terminal outcomes, `deploy run` returns `finalReport`, and the agent relays exactly that string as the final user-facing report without wrapping or extra commentary
+6. Lower-level helper modules are internal to `deploy run`; the CLI exposes the consolidated command instead of split deployment steps
 
 The final `Time Cost` table reports Local Prep, Remote Deploy, Status Polling (when polling time is available), and Total wall-clock seconds anchored to the helper's start.
 
@@ -55,30 +56,31 @@ Query the result of the last deployment of current project.
 
 **Execution flow:**
 1. Command `/status` invokes `@status-skill`
-2. The skill checks the Node.js environment and executes the nodejs script with the appropriate method
+2. The skill prints its versioned instructions with the bundled `zai-deploy` CLI and runs `zai-deploy deploy status`
 3. The skill returns either the successful response or the failure reason
 
 **Important constraint:** Run the query exactly once and return immediately whether it succeeds or fails.
 
 ## Verification
 
-Run the maintained deploy-script suite with:
+The deploy logic lives in the `zai-deploy` CLI (`packages/zai-deploy-cli`); `cli/` in this plugin is a generated copy (`node scripts/sync-cli.mjs`). Run the deploy suite with:
 
 ```bash
-cd plugins/glm-plan-deploy/scripts
+cd packages/zai-deploy-cli
+npm ci
 npm run test:deploy
 ```
 
-This scoped command covers the active `common`, `lifecycle`, `standard`, and `arbitrary` modules. Some older legacy tests in `scripts/__tests__` still target removed handler modules and are intentionally excluded from the deploy-script verification path.
+This covers the `common`, `lifecycle`, `standard`, and `arbitrary` modules in `packages/zai-deploy-cli/lib`.
 
 To run the full deploy-arbitrary agent through Claude Code headless mode and score the resulting process transcript:
 
 ```bash
-cd plugins/glm-plan-deploy/scripts
+cd packages/zai-deploy-cli
 npm run test:agent-headless -- \
-  --project-dir "$(pwd)/../tests/python-flask" \
-  --repo-root "$(cd ../../.. && pwd)" \
-  --session-cwd "$(pwd)/../tests/python-flask"
+  --project-dir "$(cd ../../plugins/glm-plan-deploy/tests/python-flask && pwd)" \
+  --repo-root "$(cd ../.. && pwd)" \
+  --session-cwd "$(cd ../../plugins/glm-plan-deploy/tests/python-flask && pwd)"
 ```
 
 The headless runner inspects the generated Claude `.jsonl` file, verifies the deployment result, flags unexpected attempts such as split-helper retries, prompt-level diagnostics, local Docker builds, or tool calls after a terminal final report, and requires a 90+ process score by default. The score is capped by the percentage of compliant tool actions, so unexpected attempts directly reduce the pass/fail gate.

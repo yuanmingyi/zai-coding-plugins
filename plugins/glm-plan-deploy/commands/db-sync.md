@@ -33,7 +33,7 @@ PLUGIN_ROOT=<absolute path captured from $CLAUDE_PLUGIN_ROOT>
 The first helper call omits `--confirm`:
 
 ```bash
-node "${PLUGIN_ROOT}/scripts/plugin-cli.js" db-sync-arbitrary --json \
+node "${PLUGIN_ROOT}/cli/bin/zai-deploy.js" deploy db-sync \
   --cwd "${TARGET_PROJECT_DIR}" \
   [--bindingId ...] [--framework ...] [--migrationCommand ...] [--agentWorkDir ...]
 ```

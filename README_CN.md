@@ -72,6 +72,23 @@ claude
 /glm-plan-deploy:delete-project
 ```
 
+## zai-deploy CLI
+
+所有插件都调用同一个面向 AI agent 的 CLI：`zai-deploy`（源码在 [`packages/zai-deploy-cli`](./packages/zai-deploy-cli)）。每个插件的 `cli/` 目录里是它的生成副本，因此 CLI 和 agent 指令的版本始终一致：
+
+- 插件里的 skill 和 agent 文件只是桩。每个桩都会执行 `zai-deploy skill print <name> --expect-version <version>` 并按输出执行，并在 `metadata.requires-zai-deploy` 中声明所需的 CLI 版本。
+- 桩声明的版本与 CLI 版本不一致时，`skill print` 会在正文顶部加上警告横幅，并向 stderr 输出警告；加 `--strict` 时直接以 `VERSION_MISMATCH` 失败（退出码 6）。
+- 默认输出一个 JSON 对象（`success`、`cliVersion`、`schemaVersion`、`command`、`data`、`warnings`、`error`）。退出码：0 成功，1 失败，2 用法错误，3 配置错误，4 API 错误，5 网络错误，6 版本不一致。完整约定见 `zai-deploy schema [<command>]`。
+- 会产生变更的命令都支持 `--dry-run`：只在本地校验输入，不发任何网络请求。
+- 指令有中英文两版。ZHIPU 用户默认中文，可以用 `--lang` 或 `ZAI_DEPLOY_LANG` 覆盖。
+
+```bash
+node plugins/glm-plan-usage/cli/bin/zai-deploy.js schema
+node plugins/glm-plan-usage/cli/bin/zai-deploy.js usage --fields quotaLimit
+```
+
+开发：在 `packages/zai-deploy-cli` 下修改 CLI，然后运行 `node scripts/sync-cli.mjs`，把 CLI 复制到各插件并同步插件和桩的版本。CI 会运行 `node scripts/sync-cli.mjs --check`，并在 `packages/zai-deploy-cli` 中运行 `npm test`。
+
 ## 使用示例
 
 ### 查询 GLM Coding Plan 使用统计

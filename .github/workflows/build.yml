@@ -23,3 +23,30 @@ jobs:
         shell: bash
         run: |
           node .github/scripts/build-skills.mjs
+
+      - name: Check bundled zai-deploy CLI, plugin versions and skill stubs
+        shell: bash
+        run: |
+          node scripts/sync-cli.mjs --check
+
+  zai-deploy-cli:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/zai-deploy-cli
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dev dependencies
+        run: npm ci
+
+      - name: Format check
+        run: npm run format:check
+
+      - name: Test
+        run: npm test

@@ -5,12 +5,12 @@ TCB arbitrary deployment behind the generated nginx runtime.
 
 ## Deploy
 
-Run this from an authenticated shell with `ZAI_API_TOKEN` and
+Run this from the repository root in an authenticated shell with `ZAI_API_TOKEN` and
 `ZAI_API_BASE_URL` configured:
 
 ```bash
-node /Users/yuanmingyi/workspace/zai-cc/plugins/glm-plan-deploy/scripts/plugin-cli.js deploy-arbitrary --json \
-  --cwd /Users/yuanmingyi/workspace/zai-cc/plugins/glm-plan-deploy/tests/nodejs-real-ip-probe \
+node plugins/glm-plan-deploy/cli/bin/zai-deploy.js deploy run \
+  --cwd "$(pwd)/plugins/glm-plan-deploy/tests/nodejs-real-ip-probe" \
   --databaseMode skip
 ```
 

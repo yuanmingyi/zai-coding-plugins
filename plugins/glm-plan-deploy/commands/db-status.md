@@ -34,7 +34,7 @@ PLUGIN_ROOT=<absolute path captured from $CLAUDE_PLUGIN_ROOT>
 The agent runs:
 
 ```bash
-node "${PLUGIN_ROOT}/scripts/plugin-cli.js" db-status-arbitrary --json \
+node "${PLUGIN_ROOT}/cli/bin/zai-deploy.js" deploy db-status \
   --cwd "${TARGET_PROJECT_DIR}" \
   [--bindingId ...] [--framework ...] [--migrationCommand ...] [--agentWorkDir ...]
 ```

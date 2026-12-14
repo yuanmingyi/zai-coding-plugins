@@ -14,7 +14,7 @@ AGENT_LOG_AUDIT_JSON="${AGENT_LOG_AUDIT_JSON:-false}"
 AGENT_LOG_AUDIT_SCORE_PROFILE="${AGENT_LOG_AUDIT_SCORE_PROFILE:-strict}"
 AGENT_LOG_AUDIT_FAIL_ON_CHECKS="${AGENT_LOG_AUDIT_FAIL_ON_CHECKS:-}"
 DEPLOY_ARBITRARY_FLAGS="${DEPLOY_ARBITRARY_FLAGS:-}"
-AUDIT_SCRIPT="$SCRIPT_DIR/../scripts/auditDeployArbitraryAgentLog.js"
+AUDIT_SCRIPT="$SCRIPT_DIR/../../../packages/zai-deploy-cli/lib/auditDeployArbitraryAgentLog.js"
 
 # Run mode: "agent" (default), "test" (verify latest log only), or "both" (alias of agent)
 RUN_MODE="agent"
@@ -111,7 +111,7 @@ verify_deploy_result_from_log() {
     fi
 
     # Match the authoritative finalReport banner lines emitted by the deploy
-    # agent (scripts/arbitrary/templates/{success,failure}.tmpl). The boxed
+    # agent (packages/zai-deploy-cli/lib/arbitrary/templates/{success,failure}.tmpl). The boxed
     # form is:
     #   ║  [OK]   Deployment Completed Successfully  ...  ║
     #   ║  [FAIL] Deployment Failed                  ...  ║

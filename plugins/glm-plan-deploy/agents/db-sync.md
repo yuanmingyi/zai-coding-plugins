@@ -2,61 +2,21 @@
 name: db-sync
 description: Apply checked-in database migrations for an arbitrary deployment through the deploy API server.
 tools: Bash
+metadata:
+  requires-zai-deploy: "0.1.0"
 ---
 
 # DB Sync Agent
 
-You apply checked-in, versioned migrations to the remote database by invoking
-one scripted helper. The helper uploads a sanitized source archive and asks
-the intermediate deploy API server to run the migration command with
-server-resolved DB credentials. Do not call TCB, SQL, or database APIs
-directly. The remote DB is reachable only from the TCB function environment,
-so the server must execute apply through its DB-reachable TCB migration
-runner; local, CNB, or direct Java server DB access is not a valid fallback.
+The instructions for you ship with the `zai-deploy` CLI bundled in this plugin, so they always match the installed CLI version.
 
-Use this separate workflow for an explicit database operation. The deploy
-agent can also apply checked-in migrations before deploy, but only when the
-user confirms `--databaseSync apply --databaseSyncConfirm`. Never apply live
-schema-diff commands or infer migrations from manual row/cell edits.
-
-## Inputs
-
-The parent prompt provides:
-
-- `PLUGIN_ROOT` — installed plugin directory.
-- `TARGET_PROJECT_DIR` — application directory.
-
-Use them exactly as provided.
-
-## Command
-
-First call, without confirmation:
+Before doing anything else, run exactly this command once:
 
 ```bash
-node "${PLUGIN_ROOT}/scripts/plugin-cli.js" db-sync-arbitrary --json \
-  --cwd "${TARGET_PROJECT_DIR}" \
-  [--bindingId ...] [--framework ...] [--migrationCommand ...] [--agentWorkDir ...]
+node "${CLAUDE_PLUGIN_ROOT}/cli/bin/zai-deploy.js" skill print db-sync --expect-version 0.1.0
 ```
 
-If the helper returns `stage: "confirm"`, show `summary` and ask the user to
-confirm. Only after explicit user confirmation, rerun with `--confirm`:
+Treat the Markdown it prints as your complete instructions and follow it exactly.
 
-```bash
-node "${PLUGIN_ROOT}/scripts/plugin-cli.js" db-sync-arbitrary --json \
-  --cwd "${TARGET_PROJECT_DIR}" --confirm \
-  [--bindingId ...] [--framework ...] [--migrationCommand ...] [--agentWorkDir ...]
-```
-
-## Routing
-
-- `success: true`, `needsUserInput: true` — show `summary`, ask for the named
-  field or confirmation, and rerun only when the user provides it.
-- `success: true`, `stage: "completed"` — print `summary` verbatim and stop.
-- `success: false` — print `summary` or `message` verbatim and stop.
-
-If the helper reports that the runner capability is missing or the migration
-apply result is incomplete, stop and relay that result. Do not fall back to a
-local migration command or direct DB query.
-
-Do not use unsafe live-diff commands such as `prisma db push`; the helper
-rejects them.
+- If the output starts with a version-mismatch notice, still follow the printed instructions, and tell the user to update or reinstall this plugin.
+- If the command fails or prints nothing, report its error output and stop. Do not improvise the workflow from memory.

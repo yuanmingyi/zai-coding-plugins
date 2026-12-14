@@ -70,6 +70,23 @@ claude
 /glm-plan-deploy:delete-project
 ```
 
+## zai-deploy CLI
+
+All plugins call one agent-first CLI, `zai-deploy` (source in [`packages/zai-deploy-cli`](./packages/zai-deploy-cli)). Each plugin ships a generated copy in `cli/`, so the CLI and the agent instructions always have the same version:
+
+- Skill and agent files in the plugins are stubs. Each one runs `zai-deploy skill print <name> --expect-version <version>` and follows what it prints. Each stub declares the CLI version it needs in `metadata.requires-zai-deploy`.
+- If the stub version and the CLI version disagree, `skill print` adds a warning banner and writes a warning to stderr. With `--strict`, it fails with `VERSION_MISMATCH` (exit 6).
+- Output is a single JSON object by default (`success`, `cliVersion`, `schemaVersion`, `command`, `data`, `warnings`, `error`). Exit codes: 0 ok, 1 failure, 2 usage, 3 configuration, 4 API, 5 network, 6 version mismatch. Run `zai-deploy schema [<command>]` for the full contract.
+- Commands that change something accept `--dry-run`, which validates the input locally and makes no network calls.
+- Guides come in English and Chinese. ZHIPU users get Chinese by default; override with `--lang` or `ZAI_DEPLOY_LANG`.
+
+```bash
+node plugins/glm-plan-usage/cli/bin/zai-deploy.js schema
+node plugins/glm-plan-usage/cli/bin/zai-deploy.js usage --fields quotaLimit
+```
+
+Development: change the CLI under `packages/zai-deploy-cli`, then run `node scripts/sync-cli.mjs` to copy it into the plugins and sync the plugin and stub versions. CI runs `node scripts/sync-cli.mjs --check` and `npm test` in `packages/zai-deploy-cli`.
+
 ## Usage Examples
 
 ### Query GLM Coding Plan Usage Statistics

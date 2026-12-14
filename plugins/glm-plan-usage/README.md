@@ -23,7 +23,7 @@ Retrieve the usage information for the current account.
 **Execution flow:**
 1. Command `/usage-query` triggers `@usage-query-agent`
 2. The agent invokes `@usage-query-skill`
-3. The skill checks the Node.js environment and executes the query script with the appropriate method
+3. The skill prints its versioned instructions with the bundled `zai-deploy` CLI (`cli/bin/zai-deploy.js skill print usage-query-skill`) and runs `zai-deploy usage`, which returns one JSON object
 4. The skill returns either the successful response or the failure reason
 
 **Important constraint:** Run the query exactly once and return immediately whether it succeeds or fails.

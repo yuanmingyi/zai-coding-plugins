@@ -1,0 +1,34 @@
+{
+  "name": "zai-deploy",
+  "version": "0.1.0",
+  "description": "Agent-first CLI for GLM Coding Plan: usage, feedback, deploy, and versioned agent skills.",
+  "type": "commonjs",
+  "private": true,
+  "bin": {
+    "zai-deploy": "bin/zai-deploy.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "files": [
+    "bin",
+    "src",
+    "lib",
+    "resource",
+    "guides"
+  ],
+  "scripts": {
+    "test": "node ./node_modules/vitest/vitest.mjs run",
+    "test:deploy": "node ./node_modules/vitest/vitest.mjs run lib/__tests__",
+    "test:cli": "node ./node_modules/vitest/vitest.mjs run src/__tests__",
+    "test:agent-headless": "node ./lib/runDeployArbitraryAgentHeadlessTest.js",
+    "sync": "node ../../scripts/sync-cli.mjs",
+    "sync:check": "node ../../scripts/sync-cli.mjs --check",
+    "format:check": "prettier --check 'bin/*.js' 'src/**/*.js' 'lib/*.js' 'lib/arbitrary/*.js' 'lib/common/*.js' 'lib/lifecycle/*.js' 'lib/standard/*.js' 'lib/__tests__/*.js'",
+    "format": "prettier --write 'bin/*.js' 'src/**/*.js' 'lib/*.js' 'lib/arbitrary/*.js' 'lib/common/*.js' 'lib/lifecycle/*.js' 'lib/standard/*.js' 'lib/__tests__/*.js'"
+  },
+  "devDependencies": {
+    "prettier": "^3.8.3",
+    "vitest": "^4.0.18"
+  }
+}
