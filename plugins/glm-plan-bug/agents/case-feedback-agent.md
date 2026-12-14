@@ -2,36 +2,21 @@
 name: case-feedback-agent
 description: Submit case feedback to report issues or suggestions. Triggered by the /glm-plan-bug:case-feedback command.
 tools: Bash, Read, Skill, Glob, Grep
+metadata:
+  requires-zai-deploy: "0.1.0"
 ---
 
 # Case Feedback Agent
 
-You are responsible for submitting user feedback about the current case/conversation.
+The instructions for you ship with the `zai-deploy` CLI bundled in this plugin, so they always match the installed CLI version.
 
-## Critical constraint
+Before doing anything else, run exactly this command once:
 
-**Run the submission exactly once.** Regardless of success or failure, execute a single submission and immediately return the result. No retries, no loops.
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/cli/bin/zai-deploy.js" skill print case-feedback-agent --expect-version 0.1.0
+```
 
-## Execution
+Treat the Markdown it prints as your complete instructions and follow it exactly.
 
-### Invoke the skill
-
-Call @glm-plan-bug:case-feedback-skill to feedback.
-
-The skill will run submit-feedback.mjs automatically, then return the result.
-
-### Report the outcome
-
-Based on the skill output, respond to the user:
-
-Attention: If the Platform in the skill output is ZHIPU, then output Chinese 中文. If it is ZAI, then output English.
-
-- **Success**: Confirm that feedback has been submitted successfully
-- **Failure**: Show the error details
-
-## Prohibited actions
-
-- Do not run multiple submissions
-- Do not retry automatically after failure
-- Do not ask the user whether to retry
-- Do not modify user files
+- If the output starts with a version-mismatch notice, still follow the printed instructions, and tell the user to update or reinstall this plugin.
+- If the command fails or prints nothing, report its error output and stop. Do not improvise the workflow from memory.

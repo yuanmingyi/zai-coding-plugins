@@ -23,7 +23,7 @@ Submit case feedback to report issues or suggestions for the current conversatio
 **Execution flow:**
 1. Command `/case-feedback` triggers `@case-feedback-agent`
 2. The agent invokes `@case-feedback-skill`
-3. The skill gathers feedback information and executes the submission script
+3. The skill prints its versioned instructions with the bundled `zai-deploy` CLI (`cli/bin/zai-deploy.js skill print case-feedback-skill`), gathers the feedback information, and runs `zai-deploy feedback submit`
 4. The skill returns either the successful response or the failure reason
 
 **Important constraint:** Run the submission exactly once and return immediately whether it succeeds or fails.
