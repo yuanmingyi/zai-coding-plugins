@@ -5,6 +5,8 @@ const fs = require("fs");
 const path = require("path");
 const { spawn } = require("child_process");
 
+const { dedupeToolEntries } = require("./auditDeployArbitraryAgentLog");
+
 const DEFAULT_MIN_SCORE = 90;
 const DEFAULT_TIMEOUT_MS = 30 * 60 * 1000;
 const PLUGIN_PATH_PATTERN =
@@ -1292,10 +1294,12 @@ function classifyDeployOutcome({ task, processResult, terminalResult = null }) {
 
 function evaluateHeadlessAgentLog({
   logPath,
-  entries,
+  entries: rawEntries,
   projectDir,
   minScore = DEFAULT_MIN_SCORE,
+  dedupeToolIds = true,
 }) {
+  const entries = dedupeToolIds ? dedupeToolEntries(rawEntries) : rawEntries;
   const task = extractDeployTaskResult(entries);
   const processResult = evaluateProcess(entries, projectDir);
   const outcome = classifyDeployOutcome({ task, processResult });

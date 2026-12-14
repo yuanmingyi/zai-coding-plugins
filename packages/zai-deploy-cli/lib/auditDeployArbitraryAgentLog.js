@@ -137,6 +137,58 @@ function readJsonlWithSubagents(primaryLogPath) {
   return entries;
 }
 
+// Claude Code can write the same tool call into a transcript more than once
+// (for example an `api-request-blob` entry that replays an earlier
+// `tool_use` without a uuid or timestamp). A repeated tool_use.id, or a
+// repeated tool_result.tool_use_id, is the same call, so only its first
+// occurrence counts. Items without an id are kept unchanged, and an entry
+// whose content only held duplicates is dropped.
+function dedupeToolEntries(entries) {
+  const seenToolUses = new Set();
+  const seenToolResults = new Set();
+  const out = [];
+  for (const entry of entries) {
+    const content =
+      entry && entry.message && Array.isArray(entry.message.content)
+        ? entry.message.content
+        : null;
+    if (!content) {
+      out.push(entry);
+      continue;
+    }
+    let removed = false;
+    const kept = content.filter((item) => {
+      if (!item || typeof item !== "object") return true;
+      let seen = null;
+      let id = null;
+      if (item.type === "tool_use" && typeof item.id === "string" && item.id) {
+        seen = seenToolUses;
+        id = item.id;
+      } else if (
+        item.type === "tool_result" &&
+        typeof item.tool_use_id === "string" &&
+        item.tool_use_id
+      ) {
+        seen = seenToolResults;
+        id = item.tool_use_id;
+      }
+      if (!seen) return true;
+      if (seen.has(id)) {
+        removed = true;
+        return false;
+      }
+      seen.add(id);
+      return true;
+    });
+    if (!removed) {
+      out.push(entry);
+    } else if (kept.length) {
+      out.push({ ...entry, message: { ...entry.message, content: kept } });
+    }
+  }
+  return out;
+}
+
 function resolveLogPath(inputPath) {
   const abs = path.resolve(inputPath);
   const stat = fs.statSync(abs);
@@ -469,8 +521,12 @@ function applyScoreProfile(checks, profileName) {
   }
 }
 
-function analyze(logPath, entries, options = {}) {
+function analyze(logPath, rawEntries, options = {}) {
   const scoreProfile = normalizeScoreProfile(options.scoreProfile);
+  const entries =
+    options.dedupeToolIds === false
+      ? rawEntries
+      : dedupeToolEntries(rawEntries);
   const data = collect(entries);
   const {
     toolUses,
@@ -1256,6 +1312,8 @@ if (require.main === module) {
 
 module.exports = {
   analyze,
+  dedupeToolEntries,
   readJsonl,
+  readJsonlWithSubagents,
   resolveLogPath,
 };

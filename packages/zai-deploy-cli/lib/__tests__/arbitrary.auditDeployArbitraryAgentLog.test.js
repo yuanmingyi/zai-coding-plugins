@@ -1,9 +1,15 @@
 import { createRequire } from "module";
+import path from "path";
+import { fileURLToPath } from "url";
 
 import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
-const { analyze } = require("../auditDeployArbitraryAgentLog.js");
+const {
+  analyze,
+  dedupeToolEntries,
+  readJsonlWithSubagents,
+} = require("../auditDeployArbitraryAgentLog.js");
 
 function assistantBash(line, command) {
   return {
@@ -287,5 +293,76 @@ describe("auditDeployArbitraryAgentLog", () => {
       status: "n/a",
     });
     expect(report.score).toBeLessThan(70);
+  });
+
+  describe("dedupeToolEntries", () => {
+    it("keeps the first tool_use / tool_result per id and drops entries left empty", () => {
+      const entries = [
+        {
+          type: "assistant",
+          message: { content: [{ type: "tool_use", id: "a", name: "Bash" }] },
+        },
+        {
+          type: "user",
+          message: {
+            content: [{ type: "tool_result", tool_use_id: "a", content: "ok" }],
+          },
+        },
+        {
+          type: "api-request-blob",
+          message: { content: [{ type: "tool_use", id: "a", name: "Bash" }] },
+        },
+        {
+          type: "user",
+          message: {
+            content: [
+              { type: "tool_result", tool_use_id: "a", content: "ok" },
+              { type: "text", text: "kept" },
+            ],
+          },
+        },
+        {
+          type: "assistant",
+          message: { content: [{ type: "tool_use", id: "b", name: "Bash" }] },
+        },
+        {
+          type: "assistant",
+          message: { content: [{ type: "tool_use", name: "Bash" }] },
+        },
+        {
+          type: "assistant",
+          message: { content: [{ type: "tool_use", name: "Bash" }] },
+        },
+        {
+          type: "progress",
+          data: { message: { content: [{ type: "tool_use", id: "a" }] } },
+        },
+      ];
+      const out = dedupeToolEntries(entries);
+      expect(out).toHaveLength(7);
+      expect(out[2].message.content).toEqual([{ type: "text", text: "kept" }]);
+      expect(out[3].message.content[0].id).toBe("b");
+      // Items without an id are never merged.
+      expect(out[4]).toBe(entries[5]);
+      expect(out[5]).toBe(entries[6]);
+      // Entries outside message.content are left untouched.
+      expect(out[6]).toBe(entries[7]);
+      expect(entries[3].message.content).toHaveLength(2);
+    });
+
+    it("audits the sanitized duplicate-entry fixture as one consolidated deploy call", () => {
+      const fixtureLog = path.join(
+        path.dirname(fileURLToPath(import.meta.url)),
+        "fixtures",
+        "headless-duplicate-tool-use",
+        "session.jsonl",
+      );
+      const report = analyze(fixtureLog, readJsonlWithSubagents(fixtureLog));
+      expect(report.consolidatedDeployCallCount).toBe(1);
+      expect(report.checks.filter((check) => check.status === "fail")).toEqual(
+        [],
+      );
+      expect(report.score).toBeGreaterThanOrEqual(90);
+    });
   });
 });

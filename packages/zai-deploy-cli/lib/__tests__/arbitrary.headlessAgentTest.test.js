@@ -1,6 +1,7 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { fileURLToPath } from "url";
 
 import { describe, expect, it } from "vitest";
 
@@ -1495,6 +1496,97 @@ describe("runDeployArbitraryAgentHeadlessTest", () => {
         minScore: 90,
       });
       expect(report.outcome.category).toBe("agent_caused_failure");
+      expect(report.passed).toBe(false);
+    });
+  });
+
+  describe("duplicate tool_use transcript entries", () => {
+    // Sanitized from a real production run: Claude Code replayed the
+    // subagent's `skill print` and `deploy run` tool_use items as
+    // `api-request-blob` entries (same tool_use.id, no uuid/timestamp).
+    const fixtureLog = path.join(
+      path.dirname(fileURLToPath(import.meta.url)),
+      "fixtures",
+      "headless-duplicate-tool-use",
+      "session.jsonl",
+    );
+    const projectDir = "/repo/plugins/glm-plan-deploy/tests/python-flask";
+
+    function stopCheck(report) {
+      return report.process.checks.find(
+        (check) => check.id === "stop_after_terminal_final_report",
+      );
+    }
+
+    it("fails stop_after_terminal_final_report when replayed ids are counted again", () => {
+      const report = evaluateHeadlessAgentLog({
+        logPath: fixtureLog,
+        entries: readJsonlWithSubagents(fixtureLog),
+        projectDir,
+        dedupeToolIds: false,
+      });
+      expect(report.task.status).toBe("success");
+      expect(stopCheck(report).status).toBe("fail");
+      expect(report.passed).toBe(false);
+    });
+
+    it("counts each tool_use.id once and passes", () => {
+      const report = evaluateHeadlessAgentLog({
+        logPath: fixtureLog,
+        entries: readJsonlWithSubagents(fixtureLog),
+        projectDir,
+      });
+      expect(report.task.status).toBe("success");
+      expect(stopCheck(report).status).toBe("pass");
+      expect(report.process.unexpectedAttempts).toEqual([]);
+      expect(report.process.score).toBeGreaterThanOrEqual(90);
+      expect(report.passed).toBe(true);
+    });
+
+    it("still fails a real second deploy run with a different tool_use.id", () => {
+      const entries = readJsonlWithSubagents(fixtureLog);
+      const lastLine = entries[entries.length - 1].__line;
+      entries.push(
+        {
+          __line: lastLine + 1,
+          type: "assistant",
+          isSidechain: true,
+          message: {
+            role: "assistant",
+            content: [
+              {
+                type: "tool_use",
+                id: "toolu_fixture_rerun",
+                name: "Bash",
+                input: {
+                  command: `node "/repo/plugins/glm-plan-deploy/cli/bin/zai-deploy.js" deploy run --cwd "${projectDir}"`,
+                },
+              },
+            ],
+          },
+        },
+        {
+          __line: lastLine + 2,
+          type: "user",
+          isSidechain: true,
+          message: {
+            role: "user",
+            content: [
+              {
+                type: "tool_result",
+                tool_use_id: "toolu_fixture_rerun",
+                content: '{"success":true,"stage":"completed"}',
+              },
+            ],
+          },
+        },
+      );
+      const report = evaluateHeadlessAgentLog({
+        logPath: fixtureLog,
+        entries,
+        projectDir,
+      });
+      expect(stopCheck(report).status).toBe("fail");
       expect(report.passed).toBe(false);
     });
   });
