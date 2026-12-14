@@ -80,7 +80,10 @@ cd packages/zai-deploy-cli
 npm run test:agent-headless -- \
   --project-dir "$(cd ../../plugins/glm-plan-deploy/tests/python-flask && pwd)" \
   --repo-root "$(cd ../.. && pwd)" \
-  --session-cwd "$(cd ../../plugins/glm-plan-deploy/tests/python-flask && pwd)"
+  --session-cwd "$(cd ../../plugins/glm-plan-deploy/tests/python-flask && pwd)" \
+  --plugin-dir "$(cd ../../plugins/glm-plan-deploy && pwd)"
 ```
+
+`--plugin-dir` makes the run use this checkout's plugin instead of the version installed from the marketplace.
 
 The headless runner inspects the generated Claude `.jsonl` file, verifies the deployment result, flags unexpected attempts such as split-helper retries, prompt-level diagnostics, local Docker builds, or tool calls after a terminal final report, and requires a 90+ process score by default. The score is capped by the percentage of compliant tool actions, so unexpected attempts directly reduce the pass/fail gate.

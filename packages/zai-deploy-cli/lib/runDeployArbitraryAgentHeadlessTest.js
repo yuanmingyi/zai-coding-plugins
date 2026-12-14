@@ -43,6 +43,8 @@ function usage() {
       "  --session-cwd <path>        Directory used as Claude CLI cwd/log project. Defaults to project-dir.",
       "  --claude-projects-dir <dir> Claude projects log root. Defaults to ~/.claude/projects.",
       "  --settings-file <path>      Claude Code settings.json to pass via --settings.",
+      "  --plugin-dir <path>         Load this plugin directory via --plugin-dir (e.g. the checkout's",
+      "                              plugins/glm-plan-deploy) instead of the installed plugin.",
       "  --model <id>                LLM model id to pass via --model (e.g. claude-opus-4-7).",
       "  --log-file <path>           Evaluate an existing .jsonl log instead of running Claude.",
       "  --min-score <0-100>         Minimum process adherence score. Defaults to 90.",
@@ -1501,6 +1503,9 @@ async function runHeadlessAgentTest(options) {
     if (options.settingsFile) {
       claudeArgs.push("--settings", path.resolve(options.settingsFile));
     }
+    if (options.pluginDir) {
+      claudeArgs.push("--plugin-dir", path.resolve(options.pluginDir));
+    }
     if (options.model) {
       claudeArgs.push("--model", options.model);
     }
@@ -1595,6 +1600,7 @@ function parseCliArgs(argv) {
       "--session-cwd",
       "--claude-projects-dir",
       "--settings-file",
+      "--plugin-dir",
       "--model",
       "--log-file",
       "--min-score",

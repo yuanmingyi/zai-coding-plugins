@@ -1086,7 +1086,7 @@ describe("runDeployArbitraryAgentHeadlessTest", () => {
       return { fakeClaude, argsPath };
     }
 
-    it("forwards --settings-file and --model to the Claude CLI", async () => {
+    it("forwards --settings-file, --plugin-dir and --model to the Claude CLI", async () => {
       const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "args-"));
       const projectDir = path.join(tmpDir, "app");
       const repoRoot = path.join(tmpDir, "repo");
@@ -1146,6 +1146,7 @@ describe("runDeployArbitraryAgentHeadlessTest", () => {
         claudeProjectsDir,
         claudeCli: `"${process.execPath}" "${fakeClaude}"`,
         settingsFile,
+        pluginDir: path.join(repoRoot, "plugins", "glm-plan-deploy"),
         model: "claude-opus-4-7",
         timeoutMs: 5000,
         minScore: 90,
@@ -1162,6 +1163,8 @@ describe("runDeployArbitraryAgentHeadlessTest", () => {
           "--permission-mode=bypassPermissions",
           "--settings",
           path.resolve(settingsFile),
+          "--plugin-dir",
+          path.join(repoRoot, "plugins", "glm-plan-deploy"),
           "--model",
           "claude-opus-4-7",
         ]),
